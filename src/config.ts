@@ -9,6 +9,10 @@ export const LOCAL_GIF_PATHS: string[] = [
   '/gifs/gif-04.gif',
   '/gifs/gif-05.gif',
   '/gifs/gif-06.gif',
+  '/gifs/gif-07.gif',
+  '/gifs/gif-08.gif',
+  '/gifs/gif-09.gif',
+  '/gifs/gif-10.gif',
 ];
 
 // ── Plane configuration ──────────────────────────────────────────────────────
@@ -19,12 +23,16 @@ export interface PlaneConfig {
 }
 
 export const PLANE_CONFIG: PlaneConfig[] = [
-  { lerpAlpha: 0.18, z:  0.0,  scale: 2.0 },
-  { lerpAlpha: 0.11, z: -0.6,  scale: 1.7 },
-  { lerpAlpha: 0.07, z: -1.2,  scale: 2.3 },
-  { lerpAlpha: 0.05, z: -1.7,  scale: 1.5 },
-  { lerpAlpha: 0.035,z: -2.2,  scale: 2.5 },
-  { lerpAlpha: 0.022,z: -2.8,  scale: 1.8 },
+  { lerpAlpha: 0.20,  z:  0.3,  scale: 1.8 },
+  { lerpAlpha: 0.14,  z: -0.2,  scale: 1.5 },
+  { lerpAlpha: 0.10,  z: -0.7,  scale: 2.1 },
+  { lerpAlpha: 0.075, z: -1.1,  scale: 1.6 },
+  { lerpAlpha: 0.055, z: -1.5,  scale: 2.4 },
+  { lerpAlpha: 0.040, z: -1.8,  scale: 1.4 },
+  { lerpAlpha: 0.030, z: -2.2,  scale: 2.2 },
+  { lerpAlpha: 0.022, z: -2.5,  scale: 1.7 },
+  { lerpAlpha: 0.016, z: -2.9,  scale: 2.5 },
+  { lerpAlpha: 0.012, z: -3.3,  scale: 1.3 },
 ];
 
 // ── Optional Giphy API ───────────────────────────────────────────────────────

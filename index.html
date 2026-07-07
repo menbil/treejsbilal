@@ -10,6 +10,25 @@
       <span class="loader-text">loading gifs</span>
       <div class="loader-bar"><div class="loader-fill"></div></div>
     </div>
+
+    <!-- Audio drop zone (shown after loader fades) -->
+    <div id="audio-zone" class="hidden">
+      <div class="audio-zone-inner">
+        <div class="audio-icon">&#9835;</div>
+        <p class="audio-label">drop music here</p>
+        <span class="audio-sub">or click to choose a file</span>
+        <input type="file" id="audio-input" accept="audio/*" hidden>
+        <button id="audio-skip">skip &rarr;</button>
+      </div>
+    </div>
+
+    <!-- Play / pause controls -->
+    <div id="audio-controls" class="hidden">
+      <button id="play-btn" aria-label="Play / Pause">&#9654;</button>
+    </div>
+
+    <!-- Scroll hint, shown briefly when music starts -->
+    <div id="scroll-hint">scroll &updownarrow; brightness</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

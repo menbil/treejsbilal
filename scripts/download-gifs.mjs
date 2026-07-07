@@ -15,6 +15,10 @@ const GIFS = [
   { name: 'gif-04.gif', url: 'https://media.giphy.com/media/3oKIPf3C7HqqYBVcCk/giphy.gif' },
   { name: 'gif-05.gif', url: 'https://media.giphy.com/media/26xBwdIuRJiAIqHwA/giphy.gif'  },
   { name: 'gif-06.gif', url: 'https://media.giphy.com/media/xT9IgG6zkSRCyRBoHC/giphy.gif' },
+  { name: 'gif-07.gif', url: 'https://media.giphy.com/media/3o6ZtcBXdJrm0ogHHW/giphy.gif' },
+  { name: 'gif-08.gif', url: 'https://media.giphy.com/media/xUA7b10b8gVMa2XZIC/giphy.gif' },
+  { name: 'gif-09.gif', url: 'https://media.giphy.com/media/l378c04F2fjeZ7vH2/giphy.gif'  },
+  { name: 'gif-10.gif', url: 'https://media.giphy.com/media/26BRuo6sLetdllPAQ/giphy.gif'  },
 ];
 
 const DEST = './public/gifs';

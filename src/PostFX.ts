@@ -18,6 +18,7 @@ const GLITCH_FRAG = /* glsl */`
   uniform sampler2D tDiffuse;
   uniform float     uGlitch;
   uniform float     uTime;
+  uniform float     uBrightness;
   varying vec2      vUv;
 
   float rand(vec2 co) {
@@ -52,7 +53,7 @@ const GLITCH_FRAG = /* glsl */`
     vec2  center = vUv - 0.5;
     float vign   = 1.0 - dot(center, center) * 1.2;
 
-    vec3 col = vec3(r + noise, g + noise * 0.5, b) * max(vign, 0.0);
+    vec3 col = vec3(r + noise, g + noise * 0.5, b) * max(vign, 0.0) * uBrightness;
 
     // ── Faint interlaced scanlines (always subtle) ────────────────────────
     float scan = 1.0 - step(0.5, fract(vUv.y * 360.0)) * 0.04;
@@ -66,6 +67,7 @@ const GLITCH_FRAG = /* glsl */`
 export class PostFX {
   private readonly _composer:   EffectComposer;
   private readonly _glitchPass: ShaderPass;
+  private readonly _bloom:      UnrealBloomPass;
 
   constructor(
     renderer: THREE.WebGLRenderer,
@@ -76,20 +78,21 @@ export class PostFX {
     this._composer.addPass(new RenderPass(scene, camera));
 
     // ─ Bloom — catches bright texel highlights for that neon glow
-    const bloom = new UnrealBloomPass(
+    this._bloom = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
       0.55,  // strength
       0.4,   // radius
       0.18,  // threshold — lower → more pixels bloom
     );
-    this._composer.addPass(bloom);
+    this._composer.addPass(this._bloom);
 
     // ─ Full-screen glitch ShaderPass
     this._glitchPass = new ShaderPass({
       uniforms: {
-        tDiffuse: { value: null as THREE.Texture | null },
-        uGlitch:  { value: 0 },
-        uTime:    { value: 0 },
+        tDiffuse:    { value: null as THREE.Texture | null },
+        uGlitch:     { value: 0 },
+        uTime:       { value: 0 },
+        uBrightness: { value: 1.0 },
       },
       vertexShader:   GLITCH_VERT,
       fragmentShader: GLITCH_FRAG,
@@ -103,6 +106,16 @@ export class PostFX {
 
   setTime(t: number) {
     this._glitchPass.uniforms['uTime'].value = t;
+  }
+
+  /** Driven by scroll + audio treble. Range [0.2 .. 2.5] feels good. */
+  setBloomStrength(strength: number) {
+    this._bloom.strength = strength;
+  }
+
+  /** Global brightness multiplier applied in the post-pass shader. */
+  setBrightness(b: number) {
+    this._glitchPass.uniforms['uBrightness'].value = b;
   }
 
   render() {

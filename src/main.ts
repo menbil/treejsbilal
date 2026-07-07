@@ -1,9 +1,11 @@
 ﻿import './style.css';
 import * as THREE from 'three';
-import { GifPlane }     from './GifPlane.ts';
-import { MouseTracker } from './MouseTracker.ts';
-import { PostFX }       from './PostFX.ts';
-import { decodeGif }    from './GifDecoder.ts';
+import { GifPlane }      from './GifPlane.ts';
+import { MouseTracker }  from './MouseTracker.ts';
+import { PostFX }        from './PostFX.ts';
+import { decodeGif }     from './GifDecoder.ts';
+import { AudioAnalyser } from './AudioAnalyser.ts';
+import { ScrollTracker } from './ScrollTracker.ts';
 import { loadGifUrls, PLANE_CONFIG } from './config.ts';
 
 function setLoaderProgress(pct: number) {
@@ -35,6 +37,8 @@ async function main() {
 
   const postfx = new PostFX(renderer, scene, camera);
   const mouse  = new MouseTracker();
+  const scroll = new ScrollTracker();
+  const audio  = new AudioAnalyser();
 
   const planes = PLANE_CONFIG.map(cfg => new GifPlane(cfg));
   planes.forEach(p => scene.add(p.mesh));
@@ -67,6 +71,54 @@ async function main() {
 
   hideLoader();
 
+  // ─ Audio UI ----------------------------------------------------------------
+  const audioZone  = document.getElementById('audio-zone')!;
+  const audioInput = document.getElementById('audio-input') as HTMLInputElement;
+  const playBtn    = document.getElementById('play-btn')!;
+  const ctrls      = document.getElementById('audio-controls')!;
+  const scrollHint = document.getElementById('scroll-hint')!;
+
+  // Show audio zone after loader fades
+  setTimeout(() => audioZone.classList.remove('hidden'), 500);
+
+  const startAudio = async (file: File) => {
+    await audio.loadFile(file);
+    audio.play();
+    audioZone.classList.add('hidden');
+    ctrls.classList.remove('hidden');
+    // Flash scroll hint
+    setTimeout(() => scrollHint.classList.add('visible'), 400);
+    setTimeout(() => scrollHint.classList.remove('visible'), 3600);
+  };
+
+  audioZone.addEventListener('dragover', e => e.preventDefault());
+  audioZone.addEventListener('drop', async e => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files[0];
+    if (file) await startAudio(file);
+  });
+  audioZone.addEventListener('click', () => audioInput.click());
+  document.getElementById('audio-skip')!.addEventListener('click', e => {
+    e.stopPropagation();
+    audioZone.classList.add('hidden');
+  });
+  audioInput.addEventListener('change', async e => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (file) await startAudio(file);
+  });
+
+  playBtn.addEventListener('click', () => {
+    audio.toggle();
+    playBtn.textContent = audio.isPlaying ? '\u275a\u275a' : '\u25b6';
+  });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' && !e.repeat && audio.hasBuffer) {
+      e.preventDefault();
+      audio.toggle();
+      playBtn.textContent = audio.isPlaying ? '\u275a\u275a' : '\u25b6';
+    }
+  });
+
   const raycaster  = new THREE.Raycaster();
   const worldPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   const mouseWorld = new THREE.Vector3();
@@ -94,24 +146,34 @@ async function main() {
     time += delta;
 
     mouse.update(delta);
+    scroll.update(delta);
+    audio.update();
 
     raycaster.setFromCamera(mouse.position, camera);
     raycaster.ray.intersectPlane(worldPlane, mouseWorld);
 
-    const targetGlitch = mouse.speed;
+    // Glitch = mouse speed + audio beat burst
+    const targetGlitch = Math.min(mouse.speed + audio.beat * 0.45, 1);
     glitch += (targetGlitch - glitch) * (targetGlitch > glitch ? 0.35 : 0.05);
 
+    // Scroll-driven exposure
+    const brightness = scroll.brightness;
+    renderer.toneMappingExposure = 0.5 + brightness * 1.8;
+
+    const audioData = { bass: audio.bass, mid: audio.mid, treble: audio.treble, beat: audio.beat };
     planes.forEach((plane, i) => {
       const idle = new THREE.Vector3(
         mouseWorld.x + Math.sin(time * 0.4 + floatOffset[i]) * (1 - glitch) * 0.06,
         mouseWorld.y + Math.cos(time * 0.3 + floatOffset[i]) * (1 - glitch) * 0.04,
         0,
       );
-      plane.update(idle, glitch, time, delta);
+      plane.update(idle, glitch, time, delta, brightness, audioData);
     });
 
     postfx.setGlitch(glitch);
     postfx.setTime(time);
+    postfx.setBloomStrength(0.25 + brightness * 1.6 + audio.treble * 0.7);
+    postfx.setBrightness(0.6 + brightness * 0.8);
     postfx.render();
   }
 
