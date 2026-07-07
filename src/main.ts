@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GifPlane }      from './GifPlane.ts';
 import { MouseTracker }  from './MouseTracker.ts';
 import { PostFX }        from './PostFX.ts';
-import { decodeGif }     from './GifDecoder.ts';
+import { decodeGif, type GifData } from './GifDecoder.ts';
 import { AudioAnalyser } from './AudioAnalyser.ts';
 import { ScrollTracker } from './ScrollTracker.ts';
 import { RoseSystem }    from './RoseSystem.ts';
@@ -135,9 +135,12 @@ async function main() {
     }),
   );
 
+  const gifPool: GifData[] = [];
+
   planes.forEach((plane, i) => {
     const result = gifs[i];
     if (result?.status === 'fulfilled') {
+      gifPool.push(result.value);
       plane.loadGif(result.value);
     } else {
       if (result?.status === 'rejected') {
@@ -231,12 +234,48 @@ async function main() {
     roses.handleClick(clickRaycaster.ray);
   });
 
-  let glitch = 0;
-  let time   = 0;
-  let last   = performance.now() / 1000;
+  let glitch          = 0;
+  let time             = 0;
+  let last             = performance.now() / 1000;
   let lastAutoRoseTime = -999;
+  let glitchBurst      = 0;     // short spike on shuffle / GIF drop
+  let nextShuffle      = 12 + Math.random() * 10;
+  let dropGifIdx       = 0;     // cycles through planes on GIF drop
 
   const floatOffset = planes.map((_, i) => i * ((Math.PI * 2) / planes.length));
+
+  // ─ Shuffle GIFs across planes (called periodically + on drop)
+  function shuffleGifAssignment() {
+    if (gifPool.length < 2) return;
+    planes.forEach(plane => plane.loadGif(gifPool[Math.floor(Math.random() * gifPool.length)]));
+    glitchBurst = 0.9;
+  }
+
+  // ─ Global GIF drop — drag any .gif file onto the window
+  const dropHint = document.getElementById('drop-hint')!;
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('dragenter', () => dropHint.classList.add('visible'));
+  window.addEventListener('dragleave', e => {
+    if (!e.relatedTarget) dropHint.classList.remove('visible');
+  });
+  window.addEventListener('drop', async e => {
+    e.preventDefault();
+    dropHint.classList.remove('visible');
+    const files = [...(e.dataTransfer?.files ?? [])].filter(
+      f => f.type === 'image/gif' || f.name.toLowerCase().endsWith('.gif'),
+    );
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      try {
+        const gif = await decodeGif(url);
+        gifPool.push(gif);
+        planes[dropGifIdx % planes.length].loadGif(gif);
+        dropGifIdx++;
+        glitchBurst = 0.75;
+      } catch (err) { console.warn('[gifverse] drop decode failed:', err); }
+      finally { URL.revokeObjectURL(url); }
+    }
+  });
 
   function onResize() {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -265,8 +304,9 @@ async function main() {
     // Dynamic mouse light tracks cursor in 3D
     mouseLight.position.set(mouseWorld.x, mouseWorld.y + 0.5, 3.5);
 
-    // Glitch = mouse speed + audio beat burst
-    const targetGlitch = Math.min(mouse.speed + audio.beat * 0.45, 1);
+    // Glitch = mouse speed + audio beat + shuffle burst
+    glitchBurst *= 0.88;
+    const targetGlitch = Math.min(mouse.speed + audio.beat * 0.45 + glitchBurst, 1);
     glitch += (targetGlitch - glitch) * (targetGlitch > glitch ? 0.35 : 0.05);
 
     // Wipeout-style: exposure dips sharply near text thresholds then recovers
@@ -290,6 +330,12 @@ async function main() {
     });
 
     roses.update(time, delta);
+
+    // ─ Periodic GIF shuffle (every 10-22 s)
+    if (time > nextShuffle) {
+      shuffleGifAssignment();
+      nextShuffle = time + 10 + Math.random() * 12;
+    }
 
     // ─ Auto-spawn rose on strong music beat
     if (audio.beat > 0.72 && time - lastAutoRoseTime > 2.8 && Math.random() < 0.45) {
