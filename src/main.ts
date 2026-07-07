@@ -6,6 +6,7 @@ import { PostFX }        from './PostFX.ts';
 import { decodeGif }     from './GifDecoder.ts';
 import { AudioAnalyser } from './AudioAnalyser.ts';
 import { ScrollTracker } from './ScrollTracker.ts';
+import { RoseSystem }    from './RoseSystem.ts';
 import { loadGifUrls, PLANE_CONFIG } from './config.ts';
 
 function setLoaderProgress(pct: number) {
@@ -25,6 +26,18 @@ async function main() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020206);
 
+  // ─ Lights (needed for crystal rose PBR materials)
+  scene.add(new THREE.AmbientLight(0x220011, 1.8));
+  const fillLight = new THREE.PointLight(0xffbbdd, 3.5, 30);
+  fillLight.position.set(0, 5, 8);
+  scene.add(fillLight);
+  const rimLight = new THREE.PointLight(0xffffff, 1.2, 20);
+  rimLight.position.set(-5, 3, 5);
+  scene.add(rimLight);
+  // Dynamic mouse light — illuminates roses under the cursor
+  const mouseLight = new THREE.PointLight(0xff85c2, 2.0, 18);
+  scene.add(mouseLight);
+
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
   camera.position.z = 8;
 
@@ -35,10 +48,11 @@ async function main() {
   renderer.toneMappingExposure = 1.2;
   document.body.appendChild(renderer.domElement);
 
-  const postfx = new PostFX(renderer, scene, camera);
-  const mouse  = new MouseTracker();
-  const scroll = new ScrollTracker();
-  const audio  = new AudioAnalyser();
+  const postfx  = new PostFX(renderer, scene, camera);
+  const mouse   = new MouseTracker();
+  const scroll  = new ScrollTracker();
+  const audio   = new AudioAnalyser();
+  const roses   = new RoseSystem(scene);
 
   const planes = PLANE_CONFIG.map(cfg => new GifPlane(cfg));
   planes.forEach(p => scene.add(p.mesh));
@@ -111,6 +125,24 @@ async function main() {
     audio.toggle();
     playBtn.textContent = audio.isPlaying ? '\u275a\u275a' : '\u25b6';
   });
+
+  // ─ Change track button
+  document.getElementById('change-btn')!.addEventListener('click', () => {
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = 'audio/*';
+    picker.onchange = async (ev) => {
+      const file = (ev.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const wasPlaying = audio.isPlaying;
+      if (wasPlaying) audio.pause();
+      await audio.loadFile(file);
+      audio.play();
+      playBtn.textContent = '\u275a\u275a';
+    };
+    picker.click();
+  });
+
   window.addEventListener('keydown', e => {
     if (e.code === 'Space' && !e.repeat && audio.hasBuffer) {
       e.preventDefault();
@@ -122,6 +154,18 @@ async function main() {
   const raycaster  = new THREE.Raycaster();
   const worldPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   const mouseWorld = new THREE.Vector3();
+
+  // ─ Left-click: spawn rose OR explode existing
+  renderer.domElement.addEventListener('click', e => {
+    if (e.button !== 0) return;
+    const clickNDC = new THREE.Vector2(
+      (e.clientX / window.innerWidth)  * 2 - 1,
+      -(e.clientY / window.innerHeight) * 2 + 1,
+    );
+    const clickRaycaster = new THREE.Raycaster();
+    clickRaycaster.setFromCamera(clickNDC, camera);
+    roses.handleClick(clickRaycaster.ray);
+  });
 
   let glitch = 0;
   let time   = 0;
@@ -152,6 +196,9 @@ async function main() {
     raycaster.setFromCamera(mouse.position, camera);
     raycaster.ray.intersectPlane(worldPlane, mouseWorld);
 
+    // Dynamic mouse light tracks cursor in 3D
+    mouseLight.position.set(mouseWorld.x, mouseWorld.y + 0.5, 3.5);
+
     // Glitch = mouse speed + audio beat burst
     const targetGlitch = Math.min(mouse.speed + audio.beat * 0.45, 1);
     glitch += (targetGlitch - glitch) * (targetGlitch > glitch ? 0.35 : 0.05);
@@ -162,13 +209,19 @@ async function main() {
 
     const audioData = { bass: audio.bass, mid: audio.mid, treble: audio.treble, beat: audio.beat };
     planes.forEach((plane, i) => {
-      const idle = new THREE.Vector3(
-        mouseWorld.x + Math.sin(time * 0.4 + floatOffset[i]) * (1 - glitch) * 0.06,
-        mouseWorld.y + Math.cos(time * 0.3 + floatOffset[i]) * (1 - glitch) * 0.04,
+      const cfg = PLANE_CONFIG[i];
+      // Orbit around the mouse attractor with unique radius + speed + phase
+      const orbitX = cfg.orbitRadius * Math.cos(time * cfg.orbitSpeed + cfg.orbitPhase);
+      const orbitY = cfg.orbitRadius * Math.sin(time * cfg.orbitSpeed + cfg.orbitPhase) * 0.55;
+      const target = new THREE.Vector3(
+        mouseWorld.x + orbitX + Math.sin(time * 0.32 + floatOffset[i]) * (1 - glitch) * 0.05,
+        mouseWorld.y + orbitY + Math.cos(time * 0.25 + floatOffset[i]) * (1 - glitch) * 0.035,
         0,
       );
-      plane.update(idle, glitch, time, delta, brightness, audioData);
+      plane.update(target, glitch, time, delta, brightness, audioData);
     });
+
+    roses.update(time, delta);
 
     postfx.setGlitch(glitch);
     postfx.setTime(time);

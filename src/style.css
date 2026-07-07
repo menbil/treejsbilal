@@ -20,5 +20,7 @@ canvas { display:block; position:fixed; inset:0; }
 #audio-controls.hidden { opacity:0; pointer-events:none; }
 #play-btn { background:none; border:1px solid rgba(255,255,255,0.18); border-radius:2px; color:rgba(255,255,255,0.5); font-size:12px; width:36px; height:36px; cursor:pointer; transition:border-color 0.2s,color 0.2s; }
 #play-btn:hover { border-color:rgba(255,255,255,0.55); color:rgba(255,255,255,0.9); }
+#change-btn { background:none; border:1px solid rgba(255,255,255,0.12); border-radius:2px; color:rgba(255,255,255,0.3); font-size:9px; width:36px; height:36px; cursor:pointer; transition:border-color 0.2s,color 0.2s; margin-left:6px; }
+#change-btn:hover { border-color:rgba(255,255,255,0.45); color:rgba(255,255,255,0.8); }
 #scroll-hint { position:fixed; bottom:28px; right:28px; z-index:9; font-family:'Courier New',monospace; font-size:10px; letter-spacing:0.25em; text-transform:uppercase; color:rgba(255,255,255,0); pointer-events:none; transition:color 1.2s ease; }
 #scroll-hint.visible { color:rgba(255,255,255,0.3); }
