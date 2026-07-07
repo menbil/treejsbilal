@@ -19,6 +19,7 @@ const GLITCH_FRAG = /* glsl */`
   uniform float     uGlitch;
   uniform float     uTime;
   uniform float     uBrightness;
+  uniform float     uInvert;
   varying vec2      vUv;
 
   float rand(vec2 co) {
@@ -26,8 +27,11 @@ const GLITCH_FRAG = /* glsl */`
   }
 
   void main() {
+    // Fast path: no glitch, possibly only invert
     if (uGlitch < 0.005) {
-      gl_FragColor = texture2D(tDiffuse, vUv);
+      vec3 fc = texture2D(tDiffuse, vUv).rgb;
+      fc = mix(fc, vec3(1.0) - fc, uInvert);
+      gl_FragColor = vec4(fc, 1.0);
       return;
     }
 
@@ -58,6 +62,9 @@ const GLITCH_FRAG = /* glsl */`
     // ── Faint interlaced scanlines (always subtle) ────────────────────────
     float scan = 1.0 - step(0.5, fract(vUv.y * 360.0)) * 0.04;
     col *= scan;
+
+    // ── Color invert (triggered on marked scroll-texts) ────────────────────
+    col = mix(col, vec3(1.0) - col, uInvert);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -93,6 +100,7 @@ export class PostFX {
         uGlitch:     { value: 0 },
         uTime:       { value: 0 },
         uBrightness: { value: 1.0 },
+        uInvert:     { value: 0.0 },
       },
       vertexShader:   GLITCH_VERT,
       fragmentShader: GLITCH_FRAG,
@@ -116,6 +124,11 @@ export class PostFX {
   /** Global brightness multiplier applied in the post-pass shader. */
   setBrightness(b: number) {
     this._glitchPass.uniforms['uBrightness'].value = b;
+  }
+
+  /** 0 = normal, 1 = fully inverted (negative film effect). */
+  setInvert(v: number) {
+    this._glitchPass.uniforms['uInvert'].value = v;
   }
 
   render() {

@@ -22,6 +22,44 @@ function hideLoader() {
   }
 }
 
+// ── Text reveal system ────────────────────────────────────────────────────────────
+// Reads .scroll-text[data-at] elements from HTML and shows them when
+// scroll.brightness crosses the threshold. Add data-invert="true" for
+// the full-screen negative effect.
+class TextSystem {
+  private readonly _items: { el: HTMLElement; at: number; invert: boolean }[];
+  private _prevIdx = -1;
+  invertValue      = 0;
+  private _invertTarget = 0;
+
+  constructor() {
+    this._items = [...document.querySelectorAll<HTMLElement>('.scroll-text')].map(el => ({
+      el,
+      at:     parseFloat(el.dataset['at'] ?? '0'),
+      invert: el.dataset['invert'] === 'true',
+    }));
+  }
+
+  update(brightness: number, delta: number) {
+    // Find which text zone (if any) the current brightness falls into
+    let idx = -1;
+    for (let i = 0; i < this._items.length; i++) {
+      if (Math.abs(brightness - this._items[i].at) < 0.065) { idx = i; break; }
+    }
+    if (idx !== this._prevIdx) {
+      if (this._prevIdx >= 0) this._items[this._prevIdx].el.classList.remove('active');
+      if (idx >= 0) {
+        this._items[idx].el.classList.add('active');
+        this._invertTarget = this._items[idx].invert ? 1 : 0;
+      } else {
+        this._invertTarget = 0;
+      }
+      this._prevIdx = idx;
+    }
+    this.invertValue += (this._invertTarget - this.invertValue) * (1 - Math.exp(-5 * delta));
+  }
+}
+
 async function main() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020206);
@@ -53,6 +91,15 @@ async function main() {
   const scroll  = new ScrollTracker();
   const audio   = new AudioAnalyser();
   const roses   = new RoseSystem(scene);
+  const texts   = new TextSystem();
+
+  // ─ Custom cursor (screen-space, DOM-based)
+  const cursorEl = document.getElementById('cursor')!;
+  let cursorX = window.innerWidth / 2;
+  let cursorY = window.innerHeight / 2;
+  window.addEventListener('mousemove', e => { cursorX = e.clientX; cursorY = e.clientY; });
+  renderer.domElement.addEventListener('mousedown', () => cursorEl.classList.add('clicking'));
+  renderer.domElement.addEventListener('mouseup',   () => cursorEl.classList.remove('clicking'));
 
   const planes = PLANE_CONFIG.map(cfg => new GifPlane(cfg));
   planes.forEach(p => scene.add(p.mesh));
@@ -203,9 +250,9 @@ async function main() {
     const targetGlitch = Math.min(mouse.speed + audio.beat * 0.45, 1);
     glitch += (targetGlitch - glitch) * (targetGlitch > glitch ? 0.35 : 0.05);
 
-    // Scroll-driven exposure
+    // Scroll-driven exposure (toned down from 1.8 to 0.8)
     const brightness = scroll.brightness;
-    renderer.toneMappingExposure = 0.5 + brightness * 1.8;
+    renderer.toneMappingExposure = 0.72 + brightness * 0.85;
 
     const audioData = { bass: audio.bass, mid: audio.mid, treble: audio.treble, beat: audio.beat };
     planes.forEach((plane, i) => {
@@ -223,10 +270,21 @@ async function main() {
 
     roses.update(time, delta);
 
+    // ─ Custom cursor: position + rose-hover state
+    cursorEl.style.left = cursorX + 'px';
+    cursorEl.style.top  = cursorY + 'px';
+    const hoverRay = new THREE.Raycaster();
+    hoverRay.setFromCamera(mouse.position, camera);
+    cursorEl.classList.toggle('on-rose', roses.checkAnyHover(hoverRay.ray));
+
+    // ─ Text reveal + invert
+    texts.update(brightness, delta);
+
     postfx.setGlitch(glitch);
     postfx.setTime(time);
-    postfx.setBloomStrength(0.25 + brightness * 1.6 + audio.treble * 0.7);
-    postfx.setBrightness(0.6 + brightness * 0.8);
+    postfx.setBloomStrength(0.3 + brightness * 0.9 + audio.treble * 0.5);
+    postfx.setBrightness(0.68 + brightness * 0.48);
+    postfx.setInvert(texts.invertValue);
     postfx.render();
   }
 

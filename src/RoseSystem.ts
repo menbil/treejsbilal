@@ -31,15 +31,16 @@ function makePetalMat(layerIdx: number): THREE.MeshPhongMaterial {
   const color = PETAL_TONES[layerIdx % PETAL_TONES.length];
   return new THREE.MeshPhongMaterial({
     color,
-    emissive: 0xcc0055,
-    emissiveIntensity: 0.12,
+    emissive: 0xff1493,
+    emissiveIntensity: 0.45,
     specular: 0xffffff,
-    shininess: 220,
+    shininess: 280,
     transparent: true,
-    opacity: 0.84,
+    opacity: 0.87,
     flatShading: true,
     side: THREE.DoubleSide,
     depthWrite: false,
+    depthTest: false,
   });
 }
 
@@ -104,6 +105,7 @@ class Rose {
         mesh.position.set(Math.sin(angle) * r, layer.y, Math.cos(angle) * r);
 
         this.group.add(mesh);
+        mesh.renderOrder = 100;
         this._petals.push({
           mesh,
           velocity: new THREE.Vector3(),
@@ -128,6 +130,8 @@ class Rose {
     });
     const bud = new THREE.Mesh(budGeo, budMat);
     bud.position.y = 0.27;
+    bud.renderOrder = 100;
+    budMat.depthTest = false;
     this.group.add(bud);
     this._petals.push({ mesh: bud, velocity: new THREE.Vector3(), spin: new THREE.Euler() });
 
@@ -139,15 +143,31 @@ class Rose {
     });
     const stem = new THREE.Mesh(stemGeo, stemMat);
     stem.position.y = -0.52;
+    stem.renderOrder = 100;
+    stemMat.depthTest = false;
     this.group.add(stem);
     this._petals.push({ mesh: stem, velocity: new THREE.Vector3(), spin: new THREE.Euler() });
   }
 
   private _buildGlow() {
     // Tiny point light at the rose's heart for inner crystal glow
-    const light = new THREE.PointLight(0xff69b4, 1.5, 1.8);
+    const light = new THREE.PointLight(0xff69b4, 2.0, 2.2);
     light.position.y = 0.15;
     this.group.add(light);
+
+    // Billboard glow halo — always faces camera, additive blending
+    // Makes rose clearly visible above GIF planes + catches bloom
+    const spriteMat = new THREE.SpriteMaterial({
+      color: 0xff85c2,
+      transparent: true,
+      opacity: 0.18,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+    });
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.scale.set(2.8, 2.8, 1);
+    sprite.renderOrder = 98;
+    this.group.add(sprite);
   }
 
   // ─ Interaction ────────────────────────────────────────────────────────────
@@ -264,6 +284,11 @@ export class RoseSystem {
     const pos = new THREE.Vector3();
     ray.intersectPlane(this._spawnPlane, pos);
     this._roses.push(new Rose(this._scene, pos));
+  }
+
+  /** Returns true when cursor is over any live rose. */
+  checkAnyHover(ray: THREE.Ray): boolean {
+    return this._roses.some(r => !r.isExploding && r.checkHit(ray));
   }
 
   /** Call every frame. */

@@ -29,17 +29,17 @@ export const PLANE_CONFIG: PlaneConfig[] = [
   // Leader: directly on mouse
   { lerpAlpha: 0.20,  z:  0.3,  scale: 1.8, orbitRadius: 0.0,  orbitSpeed: 0.0,   orbitPhase: 0 },
   // Inner orbit pair (opposite sides)
-  { lerpAlpha: 0.16,  z: -0.2,  scale: 1.4, orbitRadius: 0.55, orbitSpeed: 0.52,  orbitPhase: 0 },
-  { lerpAlpha: 0.11,  z: -0.7,  scale: 2.0, orbitRadius: 0.55, orbitSpeed: 0.52,  orbitPhase: Math.PI },
+  { lerpAlpha: 0.16,  z: -0.2,  scale: 1.4, orbitRadius: 0.9,  orbitSpeed: 0.52,  orbitPhase: 0 },
+  { lerpAlpha: 0.11,  z: -0.7,  scale: 2.0, orbitRadius: 0.9,  orbitSpeed: 0.52,  orbitPhase: Math.PI },
   // Mid orbit quad
-  { lerpAlpha: 0.08,  z: -1.1,  scale: 1.7, orbitRadius: 0.95, orbitSpeed: 0.35,  orbitPhase: Math.PI * 0.5 },
-  { lerpAlpha: 0.06,  z: -1.5,  scale: 2.3, orbitRadius: 0.95, orbitSpeed: 0.35,  orbitPhase: Math.PI * 1.5 },
-  { lerpAlpha: 0.044, z: -1.8,  scale: 1.5, orbitRadius: 0.95, orbitSpeed: 0.35,  orbitPhase: Math.PI * 0.25 },
-  { lerpAlpha: 0.030, z: -2.2,  scale: 2.1, orbitRadius: 0.95, orbitSpeed: 0.35,  orbitPhase: Math.PI * 1.25 },
+  { lerpAlpha: 0.08,  z: -1.1,  scale: 1.7, orbitRadius: 1.6,  orbitSpeed: 0.35,  orbitPhase: Math.PI * 0.5 },
+  { lerpAlpha: 0.06,  z: -1.5,  scale: 2.3, orbitRadius: 1.6,  orbitSpeed: 0.35,  orbitPhase: Math.PI * 1.5 },
+  { lerpAlpha: 0.044, z: -1.8,  scale: 1.5, orbitRadius: 1.6,  orbitSpeed: 0.35,  orbitPhase: Math.PI * 0.25 },
+  { lerpAlpha: 0.030, z: -2.2,  scale: 2.1, orbitRadius: 1.6,  orbitSpeed: 0.35,  orbitPhase: Math.PI * 1.25 },
   // Outer orbit trio (slow, large radius)
-  { lerpAlpha: 0.022, z: -2.5,  scale: 1.6, orbitRadius: 1.6,  orbitSpeed: 0.18,  orbitPhase: 0 },
-  { lerpAlpha: 0.015, z: -2.9,  scale: 2.4, orbitRadius: 1.6,  orbitSpeed: 0.18,  orbitPhase: Math.PI * 0.67 },
-  { lerpAlpha: 0.011, z: -3.3,  scale: 1.3, orbitRadius: 1.6,  orbitSpeed: 0.18,  orbitPhase: Math.PI * 1.33 },
+  { lerpAlpha: 0.022, z: -2.5,  scale: 1.6, orbitRadius: 2.6,  orbitSpeed: 0.18,  orbitPhase: 0 },
+  { lerpAlpha: 0.015, z: -2.9,  scale: 2.4, orbitRadius: 2.6,  orbitSpeed: 0.18,  orbitPhase: Math.PI * 0.67 },
+  { lerpAlpha: 0.011, z: -3.3,  scale: 1.3, orbitRadius: 2.6,  orbitSpeed: 0.18,  orbitPhase: Math.PI * 1.33 },
 ];
 
 // ── Optional Giphy API ───────────────────────────────────────────────────────
