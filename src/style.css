@@ -26,8 +26,9 @@ canvas { display:block; position:fixed; inset:0; }
 #change-btn:hover { border-color:rgba(255,255,255,0.45); color:rgba(255,255,255,0.8); }
 #scroll-hint { position:fixed; bottom:28px; right:28px; z-index:9; font-family:'Courier New',monospace; font-size:10px; letter-spacing:0.25em; text-transform:uppercase; color:rgba(255,255,255,0); pointer-events:none; transition:color 1.2s ease; }
 #scroll-hint.visible { color:rgba(255,255,255,0.3); }
-#drop-hint { position:fixed; bottom:70px; left:50%; transform:translateX(-50%); font-family:'Courier New',monospace; font-size:10px; letter-spacing:0.3em; text-transform:uppercase; color:rgba(255,255,255,0); pointer-events:none; z-index:12; transition:color 0.25s; }
-#drop-hint.visible { color:rgba(255,255,255,0.5); }
+#drop-hint { position:fixed; bottom:70px; left:50%; transform:translateX(-50%); font-family:'Courier New',monospace; font-size:10px; letter-spacing:0.3em; text-transform:uppercase; color:rgba(255,255,255,0); pointer-events:none; z-index:12; transition:color 0.4s; }
+#drop-hint.visible { color:rgba(255,255,255,0.45); animation:dropHintPulse 3s ease-in-out infinite; }
+@keyframes dropHintPulse { 0%,100% { opacity:0.55; } 50% { opacity:1; } }
 /* -- custom cursor ---------------------------------------------------------- */
 #cursor { position:fixed; width:9px; height:9px; border-radius:50%; background:#ffffff; pointer-events:none; z-index:1000; transform:translate(-50%,-50%); mix-blend-mode:difference; transition:width 0.15s,height 0.15s,border-radius 0.12s; }
 #cursor.on-rose { width:24px; height:24px; border-radius:50%; background:#ffffff; mix-blend-mode:difference; }

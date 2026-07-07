@@ -152,6 +152,12 @@ async function main() {
 
   hideLoader();
 
+  // ─ Show GIF drop hint immediately if the pool is thin
+  const dropHint = document.getElementById('drop-hint')!;
+  if (gifPool.length < Math.ceil(planes.length / 2)) {
+    dropHint.classList.add('visible');
+  }
+
   // ─ Audio UI ----------------------------------------------------------------
   const audioZone  = document.getElementById('audio-zone')!;
   const audioInput = document.getElementById('audio-input') as HTMLInputElement;
@@ -252,7 +258,7 @@ async function main() {
   }
 
   // ─ Global GIF drop — drag any .gif file onto the window
-  const dropHint = document.getElementById('drop-hint')!;
+  // (the #drop-hint element is already referenced above)
   window.addEventListener('dragover', e => e.preventDefault());
   window.addEventListener('dragenter', () => dropHint.classList.add('visible'));
   window.addEventListener('dragleave', e => {
@@ -272,6 +278,10 @@ async function main() {
         planes[dropGifIdx % planes.length].loadGif(gif);
         dropGifIdx++;
         glitchBurst = 0.75;
+        // Enough GIFs loaded — hide the persistent hint
+        if (gifPool.length >= Math.ceil(planes.length / 2)) {
+          dropHint.classList.remove('visible');
+        }
       } catch (err) { console.warn('[gifverse] drop decode failed:', err); }
       finally { URL.revokeObjectURL(url); }
     }

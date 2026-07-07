@@ -42,21 +42,26 @@ export const PLANE_CONFIG: PlaneConfig[] = [
   { lerpAlpha: 0.011, z: -3.3,  scale: 1.3, orbitRadius: 2.6,  orbitSpeed: 0.18,  orbitPhase: Math.PI * 1.33 },
 ];
 
-// ── Optional Giphy API ───────────────────────────────────────────────────────
-export async function loadGifUrls(): Promise<string[]> {
-  const apiKey = (import.meta.env as Record<string, string | undefined>).VITE_GIPHY_API_KEY;
+// ── Giphy API ────────────────────────────────────────────────────────────────
+// Uses the Giphy public beta key by default (rate-limited, fine for dev/personal).
+// Set VITE_GIPHY_API_KEY in .env.local to use your own key (free at giphy.com).
+const GIPHY_PUBLIC_KEY = 'dc6zaTOxFJmzC';
 
-  if (apiKey) {
-    try {
-      const endpoint = `https://api.giphy.com/v1/gifs/trending?api_key=${apiKey}&limit=${PLANE_CONFIG.length}&rating=g`;
-      const resp = await fetch(endpoint);
-      if (!resp.ok) throw new Error('Giphy API returned non-OK status');
-      const json = (await resp.json()) as { data: { images: { original: { url: string } } }[] };
-      const urls = json.data.map(g => g.images.original.url);
-      if (urls.length > 0) return urls;
-    } catch (err) {
-      console.warn('[gifverse] Giphy API failed, falling back to local files.', err);
-    }
+export async function loadGifUrls(): Promise<string[]> {
+  const apiKey = (import.meta.env as Record<string, string | undefined>).VITE_GIPHY_API_KEY
+    ?? GIPHY_PUBLIC_KEY;
+
+  try {
+    const endpoint =
+      `https://api.giphy.com/v1/gifs/trending?api_key=${apiKey}&limit=${PLANE_CONFIG.length}&rating=g`;
+    const resp = await fetch(endpoint);
+    if (!resp.ok) throw new Error(`Giphy API ${resp.status}`);
+    const json = (await resp.json()) as { data: { images: { original: { url: string } } }[] };
+    const urls = json.data.map(g => g.images.original.url);
+    if (urls.length > 0) return urls;
+    throw new Error('Giphy returned empty data');
+  } catch (err) {
+    console.warn('[gifverse] Giphy API failed, falling back to local files.', err);
   }
 
   return LOCAL_GIF_PATHS;
