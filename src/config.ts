@@ -1,19 +1,7 @@
 // ── GIF sources ─────────────────────────────────────────────────────────────
-// Drop your own .gif files into public/gifs/ OR set VITE_GIPHY_API_KEY in .env
-// Run `npm run download-gifs` to auto-download sample GIFs into public/gifs/
-
-export const LOCAL_GIF_PATHS: string[] = [
-  '/gifs/gif-01.gif',
-  '/gifs/gif-02.gif',
-  '/gifs/gif-03.gif',
-  '/gifs/gif-04.gif',
-  '/gifs/gif-05.gif',
-  '/gifs/gif-06.gif',
-  '/gifs/gif-07.gif',
-  '/gifs/gif-08.gif',
-  '/gifs/gif-09.gif',
-  '/gifs/gif-10.gif',
-];
+// Primary source: Giphy API (loaded automatically at runtime).
+// Fallback to local files only if API fails — drop .gif into public/gifs/ manually.
+export const LOCAL_GIF_PATHS: string[] = [];
 
 // ── Plane configuration ──────────────────────────────────────────────────────
 export interface PlaneConfig {

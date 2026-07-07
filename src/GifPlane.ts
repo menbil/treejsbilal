@@ -117,12 +117,16 @@ export class GifPlane {
   private _isFallback   = false;
   private _fallbackCol: [number, number, number] = [128, 128, 128];
   private _aspect       = 1;
+  private readonly _depthPhase: number;  // random phase for Z animation
+  private _depthZ:      number;          // current animated Z depth
 
   /** Current world position (lerped) */
   readonly worldPos = new THREE.Vector3();
 
   constructor(cfg: PlaneConfig) {
-    this._cfg = cfg;
+    this._cfg        = cfg;
+    this._depthPhase = Math.random() * Math.PI * 2;
+    this._depthZ     = cfg.z;
 
     // ─ Canvas / texture
     this._canvas       = document.createElement('canvas');
@@ -204,6 +208,15 @@ export class GifPlane {
     this.worldPos.lerp(target, this._cfg.lerpAlpha);
     this.mesh.position.x = this.worldPos.x;
     this.mesh.position.y = this.worldPos.y;
+
+    // ─ Depth (Z) animation — each plane breathes in/out independently
+    // Two overlapping sine waves + bass pulse give organic, non-repetitive motion
+    const zWave = Math.sin(time * 0.35 + this._depthPhase) * 1.4
+                + Math.sin(time * 0.13 + this._depthPhase * 1.8) * 0.55
+                + audio.bass * 0.6;
+    const zTarget = this._cfg.z + zWave;
+    this._depthZ += (zTarget - this._depthZ) * 0.018; // slow, weighty lerp
+    this.mesh.position.z = this._depthZ;
 
     // ─ Beat-driven scale pulse (snaps up on beat, decays with lerp)
     const pulse = 1.0 + audio.beat * 0.15 + audio.bass * 0.07;
