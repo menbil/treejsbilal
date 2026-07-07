@@ -38,6 +38,8 @@ export class AudioAnalyser {
   async loadFile(file: File): Promise<void> {
     this._ensureCtx();
     this._stopChain();
+    this.isPlaying = false;
+    this._pausedAt  = 0;
     const ab = await file.arrayBuffer();
     this._buffer = await this._ctx!.decodeAudioData(ab);
     this.hasBuffer = true;
@@ -45,10 +47,12 @@ export class AudioAnalyser {
 
   async loadUrl(url: string): Promise<boolean> {
     try {
-      const resp = await fetch(url);
+      const resp = await fetch(encodeURI(url));
       if (!resp.ok) return false;
       this._ensureCtx();
       this._stopChain();
+      this.isPlaying = false;
+      this._pausedAt  = 0;
       const ab = await resp.arrayBuffer();
       this._buffer = await this._ctx!.decodeAudioData(ab);
       this.hasBuffer = true;

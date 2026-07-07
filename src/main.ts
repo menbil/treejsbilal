@@ -7,7 +7,7 @@ import { decodeGif, type GifData } from './GifDecoder.ts';
 import { AudioAnalyser } from './AudioAnalyser.ts';
 import { ScrollTracker } from './ScrollTracker.ts';
 import { RoseSystem }    from './RoseSystem.ts';
-import { loadGifUrls, PLANE_CONFIG } from './config.ts';
+import { loadGifUrls, PLANE_CONFIG, DEFAULT_TRACKS } from './config.ts';
 
 function setLoaderProgress(pct: number) {
   const fill = document.querySelector<HTMLElement>('.loader-fill');
@@ -118,8 +118,12 @@ async function main() {
   renderer.domElement.addEventListener('mousedown', () => cursorEl.classList.add('clicking'));
   renderer.domElement.addEventListener('mouseup',   () => cursorEl.classList.remove('clicking'));
 
+  function getViewScale(): number {
+    return Math.max(0.45, Math.min(1.0, window.innerWidth / 1280));
+  }
+
   const planes = PLANE_CONFIG.map(cfg => new GifPlane(cfg));
-  planes.forEach(p => scene.add(p.mesh));
+  planes.forEach(p => { p.setViewScale(getViewScale()); scene.add(p.mesh); });
 
   setLoaderProgress(0.05);
   const urls = await loadGifUrls();
@@ -164,6 +168,38 @@ async function main() {
   const playBtn    = document.getElementById('play-btn')!;
   const ctrls      = document.getElementById('audio-controls')!;
   const scrollHint = document.getElementById('scroll-hint')!;
+  const idleHintEl = document.getElementById('idle-hint')!;
+  const tiEl       = document.getElementById('track-intro')!;
+  const tiTitle    = document.getElementById('ti-title')!;
+  const tiArtist   = document.getElementById('ti-artist')!;
+  const tzTitle    = document.getElementById('tz-title')!;
+  const tzArtist   = document.getElementById('tz-artist')!;
+
+  function showTrackIntro(title: string, artist: string) {
+    tiTitle.textContent  = title;
+    tiArtist.textContent = artist;
+
+    // On force l'apparition au lancement de la track
+    tiEl.classList.remove('show');
+    void tiEl.offsetWidth; // Force le reflow pour relancer l'anim
+    tiEl.classList.add('show');
+    
+    // Au bout de 4 secondes, le JS lâche l'affaire et remet l'opacité à 0.
+    // À partir de là, seul le hover CSS prend le relais.
+    setTimeout(() => tiEl.classList.remove('show'), 4000);
+  }
+
+  // Set track button labels from config
+  document.querySelectorAll<HTMLButtonElement>('.track-btn').forEach(btn => {
+    const idx = parseInt(btn.dataset['idx'] ?? '0');
+    const track = DEFAULT_TRACKS[idx];
+    if (track) btn.textContent = track.title;
+  });
+
+  function showNowPlaying(title: string, artist: string) {
+    tzTitle.textContent   = title;
+    tzArtist.textContent  = artist;
+  }
 
   // Show audio zone after loader fades
   setTimeout(() => audioZone.classList.remove('hidden'), 500);
@@ -171,8 +207,11 @@ async function main() {
   const startAudio = async (file: File) => {
     await audio.loadFile(file);
     audio.play();
+    const displayName = file.name.replace(/\.[^.]+$/, '');
     audioZone.classList.add('hidden');
     ctrls.classList.remove('hidden');
+    showNowPlaying(displayName, '');
+    showTrackIntro(displayName, '');
     // Flash scroll hint
     setTimeout(() => scrollHint.classList.add('visible'), 400);
     setTimeout(() => scrollHint.classList.remove('visible'), 3600);
@@ -184,7 +223,7 @@ async function main() {
     const file = e.dataTransfer?.files[0];
     if (file) await startAudio(file);
   });
-  audioZone.addEventListener('click', () => audioInput.click());
+  document.getElementById('audio-upload-btn')!.addEventListener('click', () => audioInput.click());
   document.getElementById('audio-skip')!.addEventListener('click', e => {
     e.stopPropagation();
     audioZone.classList.add('hidden');
@@ -194,26 +233,47 @@ async function main() {
     if (file) await startAudio(file);
   });
 
+  // ─ Default track buttons
+  document.querySelectorAll<HTMLButtonElement>('.track-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const idx  = parseInt(btn.dataset['idx'] ?? '0');
+      const track = DEFAULT_TRACKS[idx];
+      if (!track) return;
+      const orig = btn.textContent ?? '';
+      btn.textContent = '···';
+      btn.disabled = true;
+      const ok = await audio.loadUrl(track.url);
+      if (ok) {
+        audio.play();
+        showNowPlaying(track.title, track.artist);
+        audioZone.classList.add('hidden');
+        ctrls.classList.remove('hidden');
+        showTrackIntro(track.title, track.artist);
+        setTimeout(() => scrollHint.classList.add('visible'), 400);
+        setTimeout(() => scrollHint.classList.remove('visible'), 3600);
+      } else {
+        btn.textContent = orig;
+        btn.disabled = false;
+      }
+    });
+  });
+
   playBtn.addEventListener('click', () => {
     audio.toggle();
     playBtn.textContent = audio.isPlaying ? '\u275a\u275a' : '\u25b6';
   });
 
-  // ─ Change track button
+  // ─ Change track button — rouvre l'audio zone
   document.getElementById('change-btn')!.addEventListener('click', () => {
-    const picker = document.createElement('input');
-    picker.type = 'file';
-    picker.accept = 'audio/*';
-    picker.onchange = async (ev) => {
-      const file = (ev.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-      const wasPlaying = audio.isPlaying;
-      if (wasPlaying) audio.pause();
-      await audio.loadFile(file);
-      audio.play();
-      playBtn.textContent = '\u275a\u275a';
-    };
-    picker.click();
+    // Reset track buttons to their original state
+    document.querySelectorAll<HTMLButtonElement>('.track-btn').forEach(btn => {
+      btn.disabled = false;
+      const idx = parseInt(btn.dataset['idx'] ?? '0');
+      const track = DEFAULT_TRACKS[idx];
+      if (track) btn.textContent = track.title;
+    });
+    ctrls.classList.add('hidden');
+    audioZone.classList.remove('hidden');
   });
 
   window.addEventListener('keydown', e => {
@@ -223,6 +283,15 @@ async function main() {
       playBtn.textContent = audio.isPlaying ? '\u275a\u275a' : '\u25b6';
     }
   });
+
+  // ─ Inactivity tracking — resets auto-scroll + hint timer on any interaction
+  let lastActivityAt = performance.now();
+  const markActivity = () => { lastActivityAt = performance.now(); scroll.notifyActivity(); };
+  window.addEventListener('mousemove',  markActivity, { passive: true });
+  window.addEventListener('wheel',      markActivity, { passive: true });
+  window.addEventListener('click',      markActivity, { passive: true });
+  window.addEventListener('keydown',    markActivity, { passive: true });
+  window.addEventListener('touchstart', markActivity, { passive: true });
 
   const raycaster  = new THREE.Raycaster();
   const worldPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -247,6 +316,12 @@ async function main() {
   let glitchBurst      = 0;     // short spike on shuffle / GIF drop
   let nextShuffle      = 12 + Math.random() * 10;
   let dropGifIdx       = 0;     // cycles through planes on GIF drop
+
+  // Idle hint cycling state
+  const IDLE_HINTS = ['scroll \u2195 brightness', 'click to bloom', 'move cursor'];
+  let hintIdx     = 0;
+  let hintTimer   = 0;
+  let hintVisible = false;
 
   const floatOffset = planes.map((_, i) => i * ((Math.PI * 2) / planes.length));
 
@@ -293,6 +368,8 @@ async function main() {
     renderer.setSize(window.innerWidth, window.innerHeight);
     roseRenderer.setSize(window.innerWidth, window.innerHeight);
     postfx.resize(window.innerWidth, window.innerHeight);
+    const vs = getViewScale();
+    planes.forEach(p => p.setViewScale(vs));
   }
   window.addEventListener('resize', onResize);
 
@@ -305,6 +382,8 @@ async function main() {
     time += delta;
 
     mouse.update(delta);
+    // Suppress auto-scroll while the audio zone menu is open
+    if (!audioZone.classList.contains('hidden')) scroll.notifyActivity();
     scroll.update(delta);
     audio.update();
 
@@ -366,8 +445,34 @@ async function main() {
     hoverRay.setFromCamera(mouse.position, camera);
     cursorEl.classList.toggle('on-rose', roses.checkAnyHover(hoverRay.ray));
 
+    // ─ Inactivity hints
+    const idleSecs = (performance.now() - lastActivityAt) / 1000;
+    const isIdle   = idleSecs >= 6;
+    if (!isIdle && hintVisible) {
+      hintVisible = false; hintIdx = 0; hintTimer = 0;
+      idleHintEl.classList.remove('visible');
+    }
+    if (isIdle) {
+      hintTimer += delta;
+      if (!hintVisible) {
+        idleHintEl.textContent = IDLE_HINTS[hintIdx];
+        idleHintEl.classList.add('visible');
+        hintVisible = true;
+      } else if (hintTimer >= 5) {
+        hintTimer -= 5;
+        hintIdx = (hintIdx + 1) % IDLE_HINTS.length;
+        idleHintEl.classList.remove('visible');
+        const ni = hintIdx;
+        setTimeout(() => { idleHintEl.textContent = IDLE_HINTS[ni]; idleHintEl.classList.add('visible'); }, 900);
+      }
+    }
+
     // ─ Text reveal + invert
     texts.update(brightness, delta);
+
+    // Now-playing colors follow the invert effect
+    // npEl.style.filter = `invert(${texts.invertValue.toFixed(3)})`;
+
 
     roseDynamic.intensity = audio.bass * 3.5 + scroll.brightness * 1.5;
 

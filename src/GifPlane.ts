@@ -117,6 +117,7 @@ export class GifPlane {
   private _isFallback   = false;
   private _fallbackCol: [number, number, number] = [128, 128, 128];
   private _aspect       = 1;
+  private _viewScale    = 1.0;
   private readonly _depthPhase: number;  // random phase for Z animation
   private _depthZ:      number;          // current animated Z depth
 
@@ -165,6 +166,10 @@ export class GifPlane {
 
   // ── Public API ─────────────────────────────────────────────────────────────
 
+  setViewScale(s: number) {
+    this._viewScale = s;
+  }
+
   loadGif(gifData: GifData) {
     this._gifData = gifData;
     this._canvas.width  = gifData.width;
@@ -172,7 +177,7 @@ export class GifPlane {
 
     // Correct aspect ratio on the mesh scale
     this._aspect = gifData.width / gifData.height;
-    this.mesh.scale.set(this._cfg.scale * this._aspect, this._cfg.scale, 1);
+    this.mesh.scale.set(this._cfg.scale * this._aspect * this._viewScale, this._cfg.scale * this._viewScale, 1);
 
     // Draw first frame immediately
     this._ctx.putImageData(gifData.frames[0], 0, 0);
@@ -221,8 +226,8 @@ export class GifPlane {
     // ─ Beat-driven scale pulse (snaps up on beat, decays with lerp)
     const pulse = 1.0 + audio.beat * 0.15 + audio.bass * 0.07;
     this.mesh.scale.set(
-      this._cfg.scale * this._aspect * pulse,
-      this._cfg.scale * pulse,
+      this._cfg.scale * this._aspect * pulse * this._viewScale,
+      this._cfg.scale * pulse * this._viewScale,
       1,
     );
 

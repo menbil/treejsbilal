@@ -1,7 +1,21 @@
+// ── Default audio tracks ─────────────────────────────────────────────────────
+// Place your audio files in public/audio/. WAV, MP3, OGG, FLAC all work.
+// Fill in title, artist, and the exact filename for each track.
+export const DEFAULT_TRACKS: { title: string; artist: string; url: string }[] = [
+  { title: 'Amour Papier Glacee', artist: 'SolarBumper', url: '/audio/SolarBumper-amourdepapierglacee.wav' },
+  { title: 'barcelona 2019', artist: 'GanjaBoyz', url: '/audio/GanjaBoyz-barcelona2019.wav' },
+  { title: 'Tijuana Love', artist: 'DONQUIERO', url: '/audio/DONQUIERO-TijuanaLove.wav' },
+];
+
 // ── GIF sources ─────────────────────────────────────────────────────────────
-// Primary source: Giphy API (loaded automatically at runtime).
-// Fallback to local files only if API fails — drop .gif into public/gifs/ manually.
-export const LOCAL_GIF_PATHS: string[] = [];
+// Run `npm run download-gifs` once to populate public/gifs/
+// Set VITE_GIPHY_API_KEY in .env.local to load from Giphy API at runtime.
+export const LOCAL_GIF_PATHS: string[] = [
+  '/gifs/gif-01.gif', '/gifs/gif-02.gif', '/gifs/gif-03.gif',
+  '/gifs/gif-04.gif', '/gifs/gif-05.gif', '/gifs/gif-06.gif',
+  '/gifs/gif-07.gif', '/gifs/gif-08.gif', '/gifs/gif-09.gif',
+  '/gifs/gif-10.gif',
+];
 
 // ── Plane configuration ──────────────────────────────────────────────────────
 export interface PlaneConfig {
@@ -30,26 +44,23 @@ export const PLANE_CONFIG: PlaneConfig[] = [
   { lerpAlpha: 0.011, z: -3.3,  scale: 1.3, orbitRadius: 2.6,  orbitSpeed: 0.18,  orbitPhase: Math.PI * 1.33 },
 ];
 
-// ── Giphy API ────────────────────────────────────────────────────────────────
-// Uses the Giphy public beta key by default (rate-limited, fine for dev/personal).
-// Set VITE_GIPHY_API_KEY in .env.local to use your own key (free at giphy.com).
-const GIPHY_PUBLIC_KEY = 'dc6zaTOxFJmzC';
-
+// ── Giphy API (optional) ─────────────────────────────────────────────────────
+// Set VITE_GIPHY_API_KEY in .env.local to load trending GIFs from Giphy instead.
 export async function loadGifUrls(): Promise<string[]> {
-  const apiKey = (import.meta.env as Record<string, string | undefined>).VITE_GIPHY_API_KEY
-    ?? GIPHY_PUBLIC_KEY;
+  const apiKey = (import.meta.env as Record<string, string | undefined>).VITE_GIPHY_API_KEY;
 
-  try {
-    const endpoint =
-      `https://api.giphy.com/v1/gifs/trending?api_key=${apiKey}&limit=${PLANE_CONFIG.length}&rating=g`;
-    const resp = await fetch(endpoint);
-    if (!resp.ok) throw new Error(`Giphy API ${resp.status}`);
-    const json = (await resp.json()) as { data: { images: { original: { url: string } } }[] };
-    const urls = json.data.map(g => g.images.original.url);
-    if (urls.length > 0) return urls;
-    throw new Error('Giphy returned empty data');
-  } catch (err) {
-    console.warn('[gifverse] Giphy API failed, falling back to local files.', err);
+  if (apiKey) {
+    try {
+      const endpoint =
+        `https://api.giphy.com/v1/gifs/trending?api_key=${apiKey}&limit=${PLANE_CONFIG.length}&rating=g`;
+      const resp = await fetch(endpoint);
+      if (!resp.ok) throw new Error(`Giphy API ${resp.status}`);
+      const json = (await resp.json()) as { data: { images: { original: { url: string } } }[] };
+      const urls = json.data.map(g => g.images.original.url);
+      if (urls.length > 0) return urls;
+    } catch (err) {
+      console.warn('[gifverse] Giphy API failed, using local files.', err);
+    }
   }
 
   return LOCAL_GIF_PATHS;

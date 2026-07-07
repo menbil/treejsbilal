@@ -15,6 +15,18 @@
     <div id="cursor"></div>
     <!-- GIF drop hint -->
     <div id="drop-hint">drop&nbsp;gif&nbsp;here</div>
+    <!-- Idle hint: cycles through action prompts when user is inactive -->
+    <div id="idle-hint"></div>
+    <!-- Track intro: big MTV / Wipeout style animation when a track starts -->
+    <div id="track-intro">
+      <div id="ti-title"></div>
+      <div id="ti-artist"></div>
+    </div>
+    <!-- Track zoom: scroll-driven massive reveal at end of scroll -->
+    <div id="track-zoom">
+      <div id="tz-title"></div>
+      <div id="tz-artist"></div>
+    </div>
 
     <!-- ── SCROLL TEXTS ─ edit freely ────────────────────────────────────────
          data-at   : brightness threshold [0…1] when text appears
@@ -52,7 +64,7 @@
       </div>
 
       <div class="scroll-text" data-at="0.97" data-invert="true">
-        glitch is the new beautiful
+        glitch is <br>the new beautiful
       </div>
 
     </div>
@@ -61,8 +73,14 @@
     <div id="audio-zone" class="hidden">
       <div class="audio-zone-inner">
         <div class="audio-icon">&#9835;</div>
-        <p class="audio-label">drop music here</p>
-        <span class="audio-sub">or click to choose a file</span>
+        <p class="audio-label">choose a track</p>
+        <div id="track-list">
+          <button class="track-btn" data-idx="0">01</button>
+          <button class="track-btn" data-idx="1">02</button>
+          <button class="track-btn" data-idx="2">03</button>
+        </div>
+        <span class="audio-sub">— or use your own —</span>
+        <button id="audio-upload-btn">browse file</button>
         <input type="file" id="audio-input" accept="audio/*" hidden>
         <button id="audio-skip">skip &rarr;</button>
       </div>
@@ -72,6 +90,12 @@
     <div id="audio-controls" class="hidden">
       <button id="play-btn" aria-label="Play / Pause">&#9654;</button>
       <button id="change-btn" aria-label="Change track" title="Change track">&#9654;&#9656;</button>
+    </div>
+
+    <!-- Now playing indicator -->
+    <div id="now-playing" class="hidden">
+      <div id="np-title"></div>
+      <div id="np-artist"></div>
     </div>
 
     <!-- Scroll hint, shown briefly when music starts -->
