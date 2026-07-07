@@ -64,17 +64,20 @@ async function main() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020206);
 
-  // ─ Lights (needed for crystal rose PBR materials)
-  scene.add(new THREE.AmbientLight(0x220011, 1.8));
-  const fillLight = new THREE.PointLight(0xffbbdd, 3.5, 30);
-  fillLight.position.set(0, 5, 8);
-  scene.add(fillLight);
-  const rimLight = new THREE.PointLight(0xffffff, 1.2, 20);
-  rimLight.position.set(-5, 3, 5);
-  scene.add(rimLight);
-  // Dynamic mouse light — illuminates roses under the cursor
+  // ─ Rose scene: transparent background, rendered on its own canvas ABOVE the GIFs
+  const roseScene = new THREE.Scene();
+  roseScene.add(new THREE.AmbientLight(0x1a000e, 1.5));
+  const roseFill = new THREE.PointLight(0xffccee, 4.5, 22);
+  roseFill.position.set(0, 4, 7);
+  roseScene.add(roseFill);
+  const roseRim = new THREE.PointLight(0xffffff, 1.5, 14);
+  roseRim.position.set(-4, 2, 4);
+  roseScene.add(roseRim);
   const mouseLight = new THREE.PointLight(0xff85c2, 2.0, 18);
-  scene.add(mouseLight);
+  roseScene.add(mouseLight);
+  const roseDynamic = new THREE.PointLight(0xff69b4, 0, 25);
+  roseDynamic.position.set(0, 0, 6);
+  roseScene.add(roseDynamic);
 
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
   camera.position.z = 8;
@@ -84,13 +87,23 @@ async function main() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;
+  renderer.domElement.id = 'gif-canvas';
   document.body.appendChild(renderer.domElement);
+
+  // ─ Rose renderer: separate transparent canvas sitting ON TOP of the GIF canvas
+  const roseRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  roseRenderer.setSize(window.innerWidth, window.innerHeight);
+  roseRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  roseRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+  roseRenderer.toneMappingExposure = 1.4;
+  roseRenderer.domElement.id = 'rose-canvas';
+  document.body.appendChild(roseRenderer.domElement);
 
   const postfx  = new PostFX(renderer, scene, camera);
   const mouse   = new MouseTracker();
   const scroll  = new ScrollTracker();
   const audio   = new AudioAnalyser();
-  const roses   = new RoseSystem(scene);
+  const roses   = new RoseSystem(roseScene);
   const texts   = new TextSystem();
 
   // ─ Custom cursor (screen-space, DOM-based)
@@ -224,6 +237,7 @@ async function main() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    roseRenderer.setSize(window.innerWidth, window.innerHeight);
     postfx.resize(window.innerWidth, window.innerHeight);
   }
   window.addEventListener('resize', onResize);
@@ -280,12 +294,17 @@ async function main() {
     // ─ Text reveal + invert
     texts.update(brightness, delta);
 
+    roseDynamic.intensity = audio.bass * 3.5 + scroll.brightness * 1.5;
+
     postfx.setGlitch(glitch);
     postfx.setTime(time);
     postfx.setBloomStrength(0.3 + brightness * 0.9 + audio.treble * 0.5);
     postfx.setBrightness(0.68 + brightness * 0.48);
     postfx.setInvert(texts.invertValue);
     postfx.render();
+
+    // Roses rendered last, to their own transparent canvas (appears above GIFs)
+    roseRenderer.render(roseScene, camera);
   }
 
   tick();

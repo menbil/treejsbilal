@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 // ── Petal geometry — hand-crafted low-poly oval leaf shape ───────────────────
 function makePetalGeo(s = 1): THREE.BufferGeometry {
-  const w = 0.38 * s;
-  const h = 0.72 * s;
+  const w = 0.20 * s;
+  const h = 0.44 * s;
   // 6 vertices: base(0) left(1) left-upper(2) tip(3) right-upper(4) right(5)
   // Slight Z curve so it cups inward (crystal facet effect)
   const verts = new Float32Array([
@@ -23,24 +23,20 @@ function makePetalGeo(s = 1): THREE.BufferGeometry {
   return geo;
 }
 
-// ── Per-petal material — crystal pink with flat shading ──────────────────────
-// Each petal gets its own clone so opacity can be set independently
-const PETAL_TONES = [0xffcce0, 0xff9ec9, 0xff6fad, 0xff3d8f, 0xcc0066] as const;
+// ── Per-petal material — MeshStandardMaterial: responds to lights in roseScene ────
+const PETAL_TONES = [0xffddf3, 0xffaada, 0xff77c0, 0xff3399, 0xcc0066] as const;
 
-function makePetalMat(layerIdx: number): THREE.MeshPhongMaterial {
-  const color = PETAL_TONES[layerIdx % PETAL_TONES.length];
-  return new THREE.MeshPhongMaterial({
-    color,
-    emissive: 0xff1493,
-    emissiveIntensity: 0.45,
-    specular: 0xffffff,
-    shininess: 280,
-    transparent: true,
-    opacity: 0.87,
-    flatShading: true,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    depthTest: false,
+function makePetalMat(layerIdx: number): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color:             PETAL_TONES[layerIdx % PETAL_TONES.length],
+    emissive:          0xff1493,
+    emissiveIntensity: 0.22,
+    metalness:         0.18,
+    roughness:         0.06,
+    transparent:       true,
+    opacity:           0.88,
+    flatShading:       true,
+    side:              THREE.DoubleSide,
   });
 }
 
@@ -78,6 +74,7 @@ class Rose {
 
     this.group = new THREE.Group();
     this.group.position.copy(pos);
+    this.group.scale.setScalar(0.7);
     scene.add(this.group);
 
     this._buildPetals();
@@ -105,7 +102,6 @@ class Rose {
         mesh.position.set(Math.sin(angle) * r, layer.y, Math.cos(angle) * r);
 
         this.group.add(mesh);
-        mesh.renderOrder = 100;
         this._petals.push({
           mesh,
           velocity: new THREE.Vector3(),
@@ -116,67 +112,38 @@ class Rose {
   }
 
   private _buildStemAndBud() {
-    // Crystal bud at center top
-    const budGeo = new THREE.SphereGeometry(0.1, 5, 4);
-    const budMat = new THREE.MeshPhongMaterial({
-      color: 0xff1493,
-      emissive: 0xff69b4,
-      emissiveIntensity: 0.55,
-      specular: 0xffffff,
-      shininess: 400,
-      transparent: true,
-      opacity: 0.92,
-      flatShading: true,
+    const budGeo = new THREE.SphereGeometry(0.08, 5, 4);
+    const budMat = new THREE.MeshStandardMaterial({
+      color: 0xff1493, emissive: 0xff69b4, emissiveIntensity: 0.55,
+      metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.95, flatShading: true,
     });
     const bud = new THREE.Mesh(budGeo, budMat);
-    bud.position.y = 0.27;
-    bud.renderOrder = 100;
-    budMat.depthTest = false;
+    bud.position.y = 0.18;
     this.group.add(bud);
     this._petals.push({ mesh: bud, velocity: new THREE.Vector3(), spin: new THREE.Euler() });
 
-    // Stem — 6-sided low-poly
-    const stemGeo = new THREE.CylinderGeometry(0.025, 0.045, 0.85, 6);
-    const stemMat = new THREE.MeshPhongMaterial({
-      color: 0x2a8040,
-      flatShading: true,
-    });
+    const stemGeo = new THREE.CylinderGeometry(0.018, 0.032, 0.68, 6);
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x1e6b2e, flatShading: true });
     const stem = new THREE.Mesh(stemGeo, stemMat);
-    stem.position.y = -0.52;
-    stem.renderOrder = 100;
-    stemMat.depthTest = false;
+    stem.position.y = -0.40;
     this.group.add(stem);
     this._petals.push({ mesh: stem, velocity: new THREE.Vector3(), spin: new THREE.Euler() });
   }
 
   private _buildGlow() {
-    // Tiny point light at the rose's heart for inner crystal glow
-    const light = new THREE.PointLight(0xff69b4, 2.0, 2.2);
-    light.position.y = 0.15;
+    // Soft crystal inner light — illuminates petals from the rose heart
+    const light = new THREE.PointLight(0xff69b4, 1.2, 1.4);
+    light.position.y = 0.1;
     this.group.add(light);
-
-    // Billboard glow halo — always faces camera, additive blending
-    // Makes rose clearly visible above GIF planes + catches bloom
-    const spriteMat = new THREE.SpriteMaterial({
-      color: 0xff85c2,
-      transparent: true,
-      opacity: 0.18,
-      blending: THREE.AdditiveBlending,
-      depthTest: false,
-    });
-    const sprite = new THREE.Sprite(spriteMat);
-    sprite.scale.set(2.8, 2.8, 1);
-    sprite.renderOrder = 98;
-    this.group.add(sprite);
   }
 
   // ─ Interaction ────────────────────────────────────────────────────────────
 
-  /** Bounding-sphere hit test for click detection (faster than full ray-mesh). */
+  /** Bounding-sphere hit test — generous radius for easy clicking. */
   checkHit(ray: THREE.Ray): boolean {
     const center = new THREE.Vector3();
     this.group.getWorldPosition(center);
-    return ray.distanceToPoint(center) < 0.7;
+    return ray.distanceToPoint(center) < 0.55;
   }
 
   explode() {
@@ -232,9 +199,8 @@ class Rose {
         pd.mesh.rotation.x += pd.spin.x * delta;
         pd.mesh.rotation.y += pd.spin.y * delta;
         pd.mesh.rotation.z += pd.spin.z * delta;
-        // Fade
-        const mat = pd.mesh.material as THREE.MeshPhongMaterial;
-        mat.opacity = Math.max(0, 0.84 * (1 - t * t));
+        // Fade — material-type agnostic
+        (pd.mesh.material as THREE.Material).opacity = Math.max(0, 0.9 * (1 - t * t));
       });
 
       if (t >= 1) {
