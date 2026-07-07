@@ -1,0 +1,21 @@
+{
+  "name": "treejsgifyverse",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "download-gifs": "node scripts/download-gifs.mjs"
+  },
+  "dependencies": {
+    "gifuct-js": "^2.1.2",
+    "three": "^0.176.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.185.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.1.1"
+  }
+}
