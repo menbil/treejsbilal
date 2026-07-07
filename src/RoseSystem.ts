@@ -59,22 +59,30 @@ const EXPLOSION_DURATION = 1.7; // seconds
 
 class Rose {
   readonly group: THREE.Group;
-  private readonly _scene:   THREE.Scene;
-  private readonly _petals:  PetalData[] = [];
-  private readonly _phase:   number;
-  private readonly _baseY:   number;
+  private readonly _scene:     THREE.Scene;
+  private readonly _petals:    PetalData[] = [];
+  private readonly _phase:     number;
+  private readonly _baseY:     number;
+  private readonly _rotSpeed:  number;
+  private readonly _initTiltX: number;
+  private readonly _initTiltZ: number;
 
   isExploding = false;
   private _age = 0;
 
   constructor(scene: THREE.Scene, pos: THREE.Vector3) {
-    this._scene = scene;
-    this._phase = Math.random() * Math.PI * 2;
-    this._baseY = pos.y;
+    this._scene      = scene;
+    this._phase      = Math.random() * Math.PI * 2;
+    this._baseY      = pos.y;
+    this._rotSpeed   = (Math.random() * 0.28 + 0.07) * (Math.random() < 0.5 ? 1 : -1);
+    this._initTiltX  = (Math.random() - 0.5) * 0.80;
+    this._initTiltZ  = (Math.random() - 0.5) * 0.50;
 
     this.group = new THREE.Group();
     this.group.position.copy(pos);
     this.group.scale.setScalar(0.7);
+    this.group.rotation.x = this._initTiltX;
+    this.group.rotation.z = this._initTiltZ;
     scene.add(this.group);
 
     this._buildPetals();
@@ -214,9 +222,11 @@ class Rose {
       return false;
     }
 
-    // Idle: gentle float + slow spin
+    // Idle: float + varied spin + organic sway
     this.group.position.y = this._baseY + Math.sin(time * 1.1 + this._phase) * 0.05;
-    this.group.rotation.y = time * 0.18 + this._phase;
+    this.group.rotation.y = time * this._rotSpeed + this._phase;
+    this.group.rotation.x = this._initTiltX + Math.sin(time * 0.35 + this._phase) * 0.07;
+    this.group.rotation.z = this._initTiltZ + Math.cos(time * 0.28 + this._phase + 1) * 0.045;
     return false;
   }
 
@@ -247,6 +257,13 @@ export class RoseSystem {
       }
     }
     // Spawn new rose at click world position
+    const pos = new THREE.Vector3();
+    ray.intersectPlane(this._spawnPlane, pos);
+    this._roses.push(new Rose(this._scene, pos));
+  }
+
+  /** Spawn a rose unconditionally (used for music-reactive auto-spawn). */
+  spawnAt(ray: THREE.Ray) {
     const pos = new THREE.Vector3();
     ray.intersectPlane(this._spawnPlane, pos);
     this._roses.push(new Rose(this._scene, pos));

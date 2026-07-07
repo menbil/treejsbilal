@@ -40,6 +40,10 @@ class TextSystem {
     }));
   }
 
+  get thresholds(): number[] {
+    return this._items.map(it => it.at);
+  }
+
   update(brightness: number, delta: number) {
     // Find which text zone (if any) the current brightness falls into
     let idx = -1;
@@ -230,6 +234,7 @@ async function main() {
   let glitch = 0;
   let time   = 0;
   let last   = performance.now() / 1000;
+  let lastAutoRoseTime = -999;
 
   const floatOffset = planes.map((_, i) => i * ((Math.PI * 2) / planes.length));
 
@@ -264,9 +269,11 @@ async function main() {
     const targetGlitch = Math.min(mouse.speed + audio.beat * 0.45, 1);
     glitch += (targetGlitch - glitch) * (targetGlitch > glitch ? 0.35 : 0.05);
 
-    // Scroll-driven exposure (toned down from 1.8 to 0.8)
+    // Wipeout-style: exposure dips sharply near text thresholds then recovers
     const brightness = scroll.brightness;
-    renderer.toneMappingExposure = 0.72 + brightness * 0.85;
+    const minTextDist = Math.min(...texts.thresholds.map(z => Math.abs(brightness - z)));
+    const wipeoutDip = 1 - 0.62 * Math.exp(-minTextDist * 15);
+    renderer.toneMappingExposure = (0.72 + brightness * 0.85) * wipeoutDip;
 
     const audioData = { bass: audio.bass, mid: audio.mid, treble: audio.treble, beat: audio.beat };
     planes.forEach((plane, i) => {
@@ -283,6 +290,18 @@ async function main() {
     });
 
     roses.update(time, delta);
+
+    // ─ Auto-spawn rose on strong music beat
+    if (audio.beat > 0.72 && time - lastAutoRoseTime > 2.8 && Math.random() < 0.45) {
+      lastAutoRoseTime = time;
+      const rndNDC = new THREE.Vector2(
+        (Math.random() * 2 - 1) * 0.65,
+        (Math.random() * 2 - 1) * 0.42,
+      );
+      const beatRay = new THREE.Raycaster();
+      beatRay.setFromCamera(rndNDC, camera);
+      roses.spawnAt(beatRay.ray);
+    }
 
     // ─ Custom cursor: position + rose-hover state
     cursorEl.style.left = cursorX + 'px';
