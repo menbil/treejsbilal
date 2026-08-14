@@ -1,13 +1,29 @@
 ﻿*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width:100%; height:100%; overflow:hidden; background:#000; cursor:none; }
-canvas { display:block; position:fixed; inset:0; }
+html, body { width:100%; background:#000; cursor:none; }
+/* Lenis drives a real document scroll on #scroll-spacer below — hide the
+   scrollbar for aesthetics, the canvases (fixed) never visually move. */
+html { scrollbar-width:none; }
+html::-webkit-scrollbar { display:none; }
+#scroll-spacer { position:relative; width:100%; height:600vh; pointer-events:none; }
+canvas { display:block; position:fixed; inset:0; touch-action:pan-y; }
 #gif-canvas  { z-index: 1; }
 #rose-canvas { z-index: 2; pointer-events: none; }
+/* ── Consent gate ─ epilepsy / flashing-lights warning ────────────────────── */
+#consent-gate { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; background:#000; transition:opacity 0.5s ease; cursor:auto; }
+#consent-gate.hidden { opacity:0; pointer-events:none; }
+.consent-inner { max-width:520px; padding:0 32px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:18px; }
+.consent-title { font-family:'Courier New',monospace; font-size:11px; letter-spacing:0.4em; text-transform:uppercase; color:rgba(255,255,255,0.75); }
+.consent-body { font-family:'Courier New',monospace; font-size:12px; line-height:1.8; letter-spacing:0.03em; color:rgba(255,255,255,0.45); }
+.consent-actions { display:flex; gap:10px; margin-top:6px; flex-wrap:wrap; justify-content:center; }
+.consent-btn { background:none; border:1px solid rgba(255,255,255,0.2); border-radius:2px; color:rgba(255,255,255,0.6); font-family:'Courier New',monospace; font-size:10px; letter-spacing:0.2em; text-transform:uppercase; padding:12px 20px; cursor:pointer; transition:border-color 0.2s,color 0.2s,background 0.2s; }
+.consent-btn:hover { border-color:rgba(255,255,255,0.6); color:rgba(255,255,255,0.95); }
+.consent-btn-primary { border-color:rgba(255,255,255,0.45); color:rgba(255,255,255,0.9); }
 #loader { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; z-index:10; background:#000; transition:opacity 0.6s ease; }
 #loader.hidden { opacity:0; pointer-events:none; }
 .loader-text { font-family:'Courier New',monospace; font-size:11px; letter-spacing:0.35em; text-transform:uppercase; color:rgba(255,255,255,0.35); }
 .loader-bar { width:160px; height:1px; background:rgba(255,255,255,0.08); }
 .loader-fill { height:100%; width:0%; background:rgba(255,255,255,0.5); transition:width 0.25s ease; }
+
 #audio-zone { position:fixed; inset:0; z-index:8; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.72); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); transition:opacity 0.5s ease; }
 #audio-zone.hidden { opacity:0; pointer-events:none; }
 .audio-zone-inner { display:flex; flex-direction:column; align-items:center; gap:12px; border:1px solid rgba(255,255,255,0.12); border-radius:4px; padding:48px 64px; text-align:center; cursor:pointer; transition:border-color 0.2s; }
@@ -43,16 +59,14 @@ canvas { display:block; position:fixed; inset:0; }
 #idle-hint { position:fixed; bottom:22%; left:50%; transform:translateX(-50%); z-index:9; font-family:'Courier New',monospace; font-size:10px; letter-spacing:0.35em; text-transform:uppercase; color:rgba(255,255,255,0); pointer-events:none; transition:color 0.9s ease; white-space:nowrap; }
 #idle-hint.visible { color:rgba(255,255,255,0.38); }
 /* ── Track intro ─ MTV / Wipeout / Dreamcast ───────────────────────────── */
-#track-intro { position:fixed; left: 7vw; bottom: 20vh; z-index: 20; z-index:20; display:flex; flex-direction:column; justify-content:flex-end; padding:0 7vw 5vh; overflow:hidden; opacity: 0; transition: opacity 0.3s ease-out;}
+#track-intro { position:fixed; left: 7vw; bottom: 5vh; z-index: 20; z-index:20; display:flex; flex-direction:column; justify-content:flex-end; padding:0 7vw 5vh; overflow:hidden; opacity: 0; transition: opacity 0.3s ease-out;}
 #track-intro:hover {opacity: 1;
 }
 
 #ti-label { font-family:'Courier New',monospace; font-size:clamp(9px,1vw,12px); letter-spacing:0.45em; text-transform:uppercase; color:rgba(255,255,255,0.35); margin-bottom:6px; }
 #ti-title { font-family:'Courier New',monospace; font-size:clamp(32px,7.5vw,96px); font-weight:900; text-transform:uppercase; color:#fff; line-height:0.88; text-shadow:6px 0 0 rgba(255,0,80,0.65),-6px 0 0 rgba(0,255,210,0.65); }
 #ti-artist { font-family:'Courier New',monospace; font-size:clamp(11px,2vw,26px); letter-spacing:0.45em; text-transform:uppercase; color:rgba(255,255,255,0.5); margin-top:10px; }
-#track-intro.show {
-  opacity: 1;
-}
+#track-intro.show {opacity: 1;}
 #track-intro.show #ti-label  { animation:tiLine 4s cubic-bezier(0.16,1,0.3,1) forwards; }
 #track-intro.show #ti-title  { animation:tiLine 4s cubic-bezier(0.16,1,0.3,1) forwards 0.05s; }
 #track-intro.show #ti-artist { animation:tiLine 4s cubic-bezier(0.16,1,0.3,1) forwards 0.13s; }
@@ -72,3 +86,8 @@ canvas { display:block; position:fixed; inset:0; }
 .scroll-text[data-invert="true"] { color:rgba(255,255,255,0.93); background:transparent; padding:0; }
 .scroll-text.active { animation:scrollTextIn 0.55s cubic-bezier(0.22,1,0.36,1) forwards; }
 @keyframes scrollTextIn { 0% { opacity:0; clip-path:inset(0 100% 0 0); letter-spacing:0.5em; } 30% { opacity:1; clip-path:inset(0 0 0 0); letter-spacing:0.28em; } 45% { clip-path:inset(22% 0 28% 0); } 62% { clip-path:inset(0 0 0 0); } 78% { clip-path:inset(4% 0 0 0); } 100% { clip-path:inset(0 0 0 0); opacity:1; letter-spacing:0.28em; } }
+body:has(#audio-zone:not(.hidden)) #scroll-texts {
+  opacity: 0 !important;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s;
+}

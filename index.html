@@ -3,9 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GIFverse — glitch trail</title>
+    <title>Lord Scroll Down Museum</title>
   </head>
   <body>
+    <!-- Real scroll track for Lenis (see src/ScrollTracker.ts). Purely
+         structural — never shown, the 3D scene renders on fixed canvases
+         and never visually scrolls; only the normalised progress is used. -->
+    <div id="scroll-spacer" aria-hidden="true"></div>
+
+    <!-- Consent gate: epilepsy/flashing-lights warning, shown before anything else -->
+    <div id="consent-gate">
+      <div class="consent-inner">
+        <p class="consent-title">avant d&rsquo;entrer</p>
+        <p class="consent-body">
+          cette exp&eacute;rience contient des flashs, du glitch rapide et des variations
+          soudaines de luminosit&eacute;. si vous &ecirc;tes sensible aux effets
+          stroboscopiques (&eacute;pilepsie photosensible), choisissez le mode r&eacute;duit.
+        </p>
+        <div class="consent-actions">
+          <button id="consent-full" class="consent-btn consent-btn-primary">exp&eacute;rience compl&egrave;te</button>
+          <button id="consent-reduced" class="consent-btn">mode r&eacute;duit</button>
+        </div>
+      </div>
+    </div>
+
     <div id="loader">
       <span class="loader-text">loading gifs</span>
       <div class="loader-bar"><div class="loader-fill"></div></div>
@@ -32,38 +53,41 @@
          data-at   : brightness threshold [0…1] when text appears
                      scroll UP = higher value (brighter scene)
          data-invert: "true" triggers full-screen negative effect
+         data-lut        : LUT preset applied when this chapter is entered
+                            (neutral | cinematic-teal-orange | glitch-neon | bleach-noir)
+         data-transition : punctuation effect fired on entry (wipe | dissolve | burst)
          Spacing rule: keep at least 0.13 between data-at values          -->
     <div id="scroll-texts">
 
-      <div class="scroll-text" data-at="0.10">
+      <div class="scroll-text" data-at="0.10" data-lut="neutral" data-transition="dissolve">
         enter the void
       </div>
 
-      <div class="scroll-text" data-at="0.23">
+      <div class="scroll-text" data-at="0.23" data-lut="neutral" data-transition="wipe">
         loading identity&hellip;
       </div>
 
-      <div class="scroll-text" data-at="0.36" data-invert="true">
+      <div class="scroll-text" data-at="0.36" data-invert="true" data-lut="glitch-neon" data-transition="dissolve">
         corrupted at source
       </div>
 
-      <div class="scroll-text" data-at="0.49">
+      <div class="scroll-text" data-at="0.49" data-lut="cinematic-teal-orange" data-transition="wipe">
         you are being decoded
       </div>
 
-      <div class="scroll-text" data-at="0.62">
+      <div class="scroll-text" data-at="0.62" data-lut="glitch-neon" data-transition="burst">
         every frame corrupted
       </div>
 
-      <div class="scroll-text" data-at="0.75" data-invert="true">
+      <div class="scroll-text" data-at="0.75" data-invert="true" data-lut="bleach-noir" data-transition="wipe">
         no carrier
       </div>
 
-      <div class="scroll-text" data-at="0.88">
+      <div class="scroll-text" data-at="0.88" data-lut="cinematic-teal-orange" data-transition="burst">
         signal lost
       </div>
 
-      <div class="scroll-text" data-at="0.97" data-invert="true">
+      <div class="scroll-text" data-at="0.97" data-invert="true" data-lut="glitch-neon" data-transition="burst">
         glitch is <br>the new beautiful
       </div>
 

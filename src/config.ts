@@ -1,20 +1,21 @@
+const base = import.meta.env.BASE_URL;
 // ── Default audio tracks ─────────────────────────────────────────────────────
 // Place your audio files in public/audio/. WAV, MP3, OGG, FLAC all work.
 // Fill in title, artist, and the exact filename for each track.
 export const DEFAULT_TRACKS: { title: string; artist: string; url: string }[] = [
-  { title: 'Amour Papier Glacee', artist: 'SolarBumper', url: '/audio/SolarBumper-amourdepapierglacee.wav' },
-  { title: 'barcelona 2019', artist: 'GanjaBoyz', url: '/audio/GanjaBoyz-barcelona2019.wav' },
-  { title: 'Tijuana Love', artist: 'DONQUIERO', url: '/audio/DONQUIERO-TijuanaLove.wav' },
+  { title: 'Amour Papier Glacee', artist: 'SolarBumper', url: `${base}audio/SolarBumper-amourdepapierglacee.wav` },
+  { title: 'barcelona 2019', artist: 'GanjaBoyz', url: `${base}audio/GanjaBoyz-barcelona2019.wav` },
+  { title: 'Tijuana Love', artist: 'DONQUIERO', url: `${base}audio/DONQUIERO-TijuanaLove.wav` },
 ];
 
 // ── GIF sources ─────────────────────────────────────────────────────────────
 // Run `npm run download-gifs` once to populate public/gifs/
 // Set VITE_GIPHY_API_KEY in .env.local to load from Giphy API at runtime.
 export const LOCAL_GIF_PATHS: string[] = [
-  '/gifs/gif-01.gif', '/gifs/gif-02.gif', '/gifs/gif-03.gif',
-  '/gifs/gif-04.gif', '/gifs/gif-05.gif', '/gifs/gif-06.gif',
-  '/gifs/gif-07.gif', '/gifs/gif-08.gif', '/gifs/gif-09.gif',
-  '/gifs/gif-10.gif',
+  `${base}gifs/gif-01.gif`, `${base}gifs/gif-02.gif`, `${base}gifs/gif-03.gif`,
+  `${base}gifs/gif-04.gif`, `${base}gifs/gif-05.gif`, `${base}gifs/gif-06.gif`,
+  `${base}gifs/gif-07.gif`, `${base}gifs/gif-08.gif`, `${base}gifs/gif-09.gif`,
+  `${base}gifs/gif-10.gif`,
 ];
 
 // ── Plane configuration ──────────────────────────────────────────────────────

@@ -1,89 +1,8 @@
 import * as THREE from 'three';
 import type { GifData } from './GifDecoder.ts';
 import type { PlaneConfig } from './config.ts';
-
-// ── Vertex shader ────────────────────────────────────────────────────────────
-// Bass-driven membrane wave + mid flag-wave + glitch jitter
-const VERT = /* glsl */`
-  uniform float uTime;
-  uniform float uGlitch;
-  uniform float uBass;
-  uniform float uMid;
-  varying vec2  vUv;
-
-  void main() {
-    vUv = uv;
-    vec3 pos = position;
-
-    // ── Bass: radial membrane ripple ──────────────────────────────────────
-    vec2  fc   = uv - 0.5;
-    float dist = length(fc) * 2.0;
-    float membrane = sin(dist * 10.0 - uTime * 6.0) * (1.0 - dist * 0.4);
-    pos.z += membrane * uBass * 0.55;
-
-    // ── Mid: flag-wave propagating along X ───────────────────────────────
-    float flag = sin(uv.x * 6.28318 + uTime * 3.5) * (uv.y * 0.8 + 0.2);
-    pos.z += flag * uMid * 0.25;
-
-    // ── Glitch: vertex jitter ─────────────────────────────────────────────
-    float jx = sin(uv.y * 60.0 + uTime * 28.0) * uGlitch * 0.035;
-    float jy = cos(uv.x * 50.0 + uTime * 22.0) * uGlitch * 0.02;
-    pos.x += jx;
-    pos.y += jy;
-
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
-  }
-`;
-
-// ── Fragment shader ──────────────────────────────────────────────────────────
-// RGB shift + block-tear + scanlines + treble aberration + scroll brightness
-const FRAG = /* glsl */`
-  uniform sampler2D uTexture;
-  uniform float     uGlitch;
-  uniform float     uTime;
-  uniform float     uOpacity;
-  uniform float     uTreble;
-  uniform float     uBrightness;
-  varying vec2      vUv;
-
-  float rand(vec2 co) {
-    return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
-  }
-
-  void main() {
-    vec2 uv = vUv;
-
-    // ── Block tear ────────────────────────────────────────────────────────
-    float blockSize = 0.04 + rand(vec2(floor(uTime * 9.0), 0.0)) * 0.12;
-    float blockY    = floor(uv.y / blockSize) * blockSize;
-    float blockSeed = rand(vec2(blockY, floor(uTime * 14.0)));
-    float tear      = step(0.87, blockSeed) * uGlitch
-                      * (rand(vec2(blockY, uTime * 0.31)) - 0.5) * 0.18;
-    uv.x = fract(uv.x + tear);
-
-    // ── Horizontal scanline shift ─────────────────────────────────────────
-    float scanFreq  = 180.0 + rand(vec2(floor(uTime * 6.0), 1.0)) * 280.0;
-    float scanShift = sin(uv.y * scanFreq + uTime * 45.0) * 0.005 * uGlitch;
-    uv.x = fract(uv.x + scanShift);
-
-    // ── Chromatic aberration — treble boosts the split ────────────────────
-    float ca = uGlitch * 0.022 + 0.0015 + uTreble * 0.012;
-    float r  = texture2D(uTexture, vec2(uv.x + ca, uv.y)).r;
-    float g  = texture2D(uTexture, uv).g;
-    float b  = texture2D(uTexture, vec2(uv.x - ca, uv.y)).b;
-    float a  = texture2D(uTexture, uv).a;
-
-    // ── Digital noise overlay ─────────────────────────────────────────────
-    float noise = rand(uv * vec2(1920.0, 1080.0) + fract(uTime * 17.37));
-    float nAmt  = noise * (uGlitch * 0.14 + uTreble * 0.09);
-
-    // ── Gamma lift + scroll-driven brightness ─────────────────────────────
-    vec3 col = pow(vec3(r, g, b) + nAmt, vec3(0.88));
-    col *= (0.45 + uBrightness * 1.6);
-
-    gl_FragColor = vec4(col, a * uOpacity);
-  }
-`;
+import VERT from './shaders/gifplane.vert.glsl';
+import FRAG from './shaders/gifplane.frag.glsl';
 
 // ── Fallback colours for planes without a valid GIF ──────────────────────────
 const FALLBACK_PALETTE: [number, number, number][] = [
@@ -100,9 +19,17 @@ const FALLBACK_PALETTE: [number, number, number][] = [
 ];
 let _paletteIdx = 0;
 
+// Point-cloud density per plane — 56×56 ≈ 3.1k points, enough to read as a
+// coherent image while still looking like scattered particles up close.
+const POINTS_GRID = 56;
+
+// Vertical FOV used by the shared camera (see SceneSetup) — needed here to
+// convert a world-space point spacing into a screen-space gl_PointSize.
+const _HALF_FOV_TAN = Math.tan((50 / 2) * (Math.PI / 180));
+
 // ── GifPlane ─────────────────────────────────────────────────────────────────
 export class GifPlane {
-  readonly mesh: THREE.Mesh;
+  readonly mesh: THREE.Points;
 
   private readonly _material: THREE.ShaderMaterial;
   private readonly _texture: THREE.CanvasTexture;
@@ -149,25 +76,52 @@ export class GifPlane {
         uMid:        { value: 0 },
         uTreble:     { value: 0 },
         uBrightness: { value: 0.5 },
+        uPointSize:  { value: 4 },
       },
       vertexShader:   VERT,
       fragmentShader: FRAG,
       transparent:    true,
       depthWrite:     false,
-      side:           THREE.DoubleSide,
     });
 
-    // ─ Mesh — 48×48 subdivisions for smooth audio-reactive deformation
-    const geo  = new THREE.PlaneGeometry(1, 1, 48, 48);
-    this.mesh  = new THREE.Mesh(geo, this._material);
+    // ─ Geometry — a flat grid of points in [-0.5, 0.5]; the GIF texture is
+    // sampled per-point in the fragment shader (uv derived from position),
+    // so the image reads as a cloud of particles rather than a solid plane.
+    const geo = new THREE.BufferGeometry();
+    const n = POINTS_GRID;
+    const positions = new Float32Array(n * n * 3);
+    let p = 0;
+    for (let j = 0; j < n; j++) {
+      const y = j / (n - 1) - 0.5;
+      for (let i = 0; i < n; i++) {
+        const x = i / (n - 1) - 0.5;
+        positions[p++] = x;
+        positions[p++] = y;
+        positions[p++] = 0;
+      }
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+    this.mesh  = new THREE.Points(geo, this._material);
     this.mesh.position.z = cfg.z;
     this.mesh.scale.setScalar(cfg.scale);
+    this._updatePointSize();
+  }
+
+  /** Recomputes gl_PointSize's numerator from the current world-space scale
+   *  so neighbouring points touch/slightly overlap regardless of plane size
+   *  or window height. */
+  private _updatePointSize() {
+    const spacingWorld = (this._cfg.scale * this._viewScale) / (POINTS_GRID - 1);
+    const projectionK  = window.innerHeight / (2 * _HALF_FOV_TAN);
+    this._material.uniforms.uPointSize.value = spacingWorld * projectionK * 1.6;
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
 
   setViewScale(s: number) {
     this._viewScale = s;
+    this._updatePointSize();
   }
 
   loadGif(gifData: GifData) {
@@ -178,6 +132,7 @@ export class GifPlane {
     // Correct aspect ratio on the mesh scale
     this._aspect = gifData.width / gifData.height;
     this.mesh.scale.set(this._cfg.scale * this._aspect * this._viewScale, this._cfg.scale * this._viewScale, 1);
+    this._updatePointSize();
 
     // Draw first frame immediately
     this._ctx.putImageData(gifData.frames[0], 0, 0);
